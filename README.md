@@ -1,52 +1,68 @@
-# 📰 Robust News Topic Classification Using PhoBERT
+# Vietnamese News Classification with PhoBERT
 
-[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red.svg)](https://pytorch.org/)
-[![HuggingFace](https://img.shields.io/badge/%F0%9F%A4%97-Transformers-orange.svg)](https://huggingface.co/vinai/phobert-base)
+Compares a fine-tuned [PhoBERT](https://huggingface.co/vinai/phobert-base) with four neural networks trained from scratch on Vietnamese news topic classification: KimCNN, BiLSTM with attention, RCNN and a Transformer encoder.
 
-This repository contains the official implementation of the project: **"Robust News Topic Classification Using Deep Learning Models"**. The research focuses on evaluating the robustness of various architectures, with **PhoBERT** achieving a State-of-the-Art (SOTA) performance for Vietnamese news categorization.
+On a 10-topic public benchmark, PhoBERT reaches **82.7% accuracy**, against 67.5% for the best of the other models.
 
----
+## Experiments
 
-## 🚀 Highlights
+| Notebook | Training data | Test data | Topics |
+| :--- | :--- | :--- | :---: |
+| [S1: in-domain](notebooks/S1_vnexpress_in_domain.ipynb) | VnExpress, 1,860 articles | VnExpress, 233 articles | 4 |
+| [S2: public benchmark](notebooks/S2_public_benchmark.ipynb) | NamSyntax, 3,600 samples | NamSyntax, 1,000 samples | 10 |
+| [S3: cross-domain](notebooks/S3_cross_domain.ipynb) | VnExpress, 921 articles | NamSyntax, 200 samples | 2 |
 
-* **99.71% Accuracy** on the VNTC (Public Benchmark) dataset.
-* **91.20% Accuracy** on Cross-domain evaluation (VnExpress), demonstrating high robustness against Domain Shift.
-* Comprehensive comparison of 5 architectures: **KimCNN, BiLSTM+Attention, RCNN, Transformer, and PhoBERT**.
-* Custom fine-tuning strategy with optimized Dropout (0.6) and AdamW optimizer.
+NamSyntax is the public dataset [`NamSyntax/vietnamese-news-classification`](https://huggingface.co/datasets/NamSyntax/vietnamese-news-classification). S2 and S3 use a balanced subsample of its titles and descriptions.
 
----
+## Results
 
-## 🏗️ Model Architecture
+Test accuracy, from the outputs saved in the notebooks:
 
-The core of this project is the fine-tuned **PhoBERT-base** model. We leveraged the pre-trained weights from VinAI and added a custom classification head to capture deep semantic nuances in Vietnamese news headlines.
-
-![PhoBERT Architecture](reports/figures/phobert_structure.png) *(Note: Replace with your image path)*
-
----
-
-## 📊 Experimental Results
-
-| Model | Public Benchmark (VNTC) | In-domain (VnExpress) | Cross-domain (Robustness) |
+| Model | S1 | S2 | S3 |
 | :--- | :---: | :---: | :---: |
-| KimCNN | 92.45% | 88.30% | 75.12% |
-| BiLSTM + Attention | 94.12% | 90.15% | 79.45% |
-| **PhoBERT (Ours)** | **99.71%** | **96.80%** | **91.20%** |
+| KimCNN | **97.0%** | 66.7% | **56.0%** |
+| BiLSTM + Attention | 24.9% ¹ | 45.4% | 53.5% |
+| RCNN | 96.6% | 67.5% | 53.5% |
+| Transformer encoder | 93.1% | 45.8% | ² |
+| PhoBERT | 93% ¹ | **82.7%** | ² |
 
-### Training Convergence
-The PhoBERT model exhibits lightning-fast convergence compared to baseline CNN/RNN models, stabilizing within the first 500 training steps.
+¹ No completed training run is saved. The BiLSTM output predicts a single class for every article, and PhoBERT training was interrupted before evaluation.<br>
+² Training was not completed in the saved notebook.
 
-![Loss Curve](reports/figures/loss_curve.png) *(Note: Replace with your image path)*
+- With only four topics and full articles, simple models already do very well (S1).
+- With ten topics and short texts, pre-training makes a clear difference (S2).
+- Models trained on VnExpress transfer poorly to another source: the three completed runs score close to the 50% expected by chance (S3).
 
----
+## Data
 
-## 📁 Project Structure
+The files in `data/` contain VnExpress articles.
+
+| File | Rows | Contents |
+| :--- | :---: | :--- |
+| `vnexpress_3000.csv` | 2,370 | Raw text and label, 5 topics |
+| `train.csv`, `val.csv`, `test.csv` | 1,860 / 232 / 233 | Stratified 80/10/10 split, 4 topics |
+
+The split covers Business (Kinh doanh), Real estate (Bất động sản), Cars (Xe) and Science (Khoa học). Entertainment (Giải trí) is left out because it has only 45 articles. Text is lowercased, stripped of punctuation and word-segmented with `pyvi`.
+
+## Method
+
+PhoBERT is fine-tuned end to end with AdamW at a learning rate of 2e-5. The classifier is a dropout layer (0.1) and a linear layer on the first token's output, with inputs truncated to 128 tokens. The other models learn 128-dimensional embeddings from scratch on inputs of up to 300 tokens.
+
+## Running the notebooks
+
+The notebooks were written for Google Colab, and a GPU is recommended. To run them locally:
+
+```bash
+pip install -r requirements.txt
+jupyter notebook notebooks/
+```
+
+S1 and S3 read their data from a Google Drive folder. Change those paths to the files in `data/`. S1 starts from `vnexpress_filtered.csv`, which is `vnexpress_3000.csv` without the Entertainment rows. S2 and S3 download the NamSyntax dataset automatically.
+
+## Project structure
 
 ```text
-.
-├── data/               # Dataset links and samples
-├── notebooks/          # Colab/Jupyter Notebooks
-│   ├── Final_PhoBERT.ipynb
-│   └── Baseline_Models.ipynb
-├── reports/            # Project Report (PDF) and Figures
-└── requirements.txt    # Dependencies
+├── data/               # VnExpress articles and splits
+├── notebooks/          # One notebook per experiment
+└── requirements.txt
+```
